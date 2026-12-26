@@ -1,0 +1,20 @@
+name: tmp notes
+on: {push: {branches: [tmp/stickler-notes]}}
+permissions: {contents: read}
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with: {python-version: "3.12"}
+    - run: pip install -q -e ".[dev]" pytest ruff || pip install -q -e . pytest ruff
+    - run: ruff check src tests && ruff format --check src/stickler/comparators/numeric.py tests/common/comparators/test_numeric.py
+    - run: pytest -q tests/common/comparators/test_numeric.py 2>&1 | tail -4; exit ${PIPESTATUS[0]}
+    - name: the reviewer's surviving fault
+      run: |
+        set +e
+        sed -i 's/if not words or not number:/if not number:/' src/stickler/comparators/numeric.py
+        git diff --stat
+        pytest -q tests/common/comparators/test_numeric.py 2>&1 | tail -4
+        test ${PIPESTATUS[0]} -eq 1
